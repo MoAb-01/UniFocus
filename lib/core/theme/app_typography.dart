@@ -17,6 +17,7 @@ class AppTypography {
     Color? color,
     double? letterSpacing,
     double? height,
+    FontStyle? fontStyle,
     TextDecoration? decoration,
     List<FontFeature>? fontFeatures,
   }) {
@@ -28,6 +29,7 @@ class AppTypography {
       color: color,
       letterSpacing: letterSpacing,
       height: height,
+      fontStyle: fontStyle,
       decoration: decoration,
       fontFeatures: fontFeatures,
     );

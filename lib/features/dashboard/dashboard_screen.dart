@@ -7,6 +7,7 @@ import '../../core/services/academic_service.dart';
 import '../../core/services/pomodoro_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import 'widgets/daily_streak_dialog.dart';
 
 class DashboardScreen extends StatefulWidget {
   final AcademicService academicService;
@@ -43,6 +44,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (_) {
       _activeTabMinutes = 25;
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      DailyStreakDialog.show(
+        context: context,
+        streakDays: widget.academicService.userProfile?.studyStreakDays ?? 14,
+      );
+    });
   }
 
   @override

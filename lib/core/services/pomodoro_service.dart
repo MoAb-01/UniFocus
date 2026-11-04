@@ -140,10 +140,11 @@ class PomodoroService extends ChangeNotifier {
   }
 
   void _onFocusSessionCompleted() {
+    _timer?.cancel();
     _completedSessionsToday++;
     _consecutiveMinutesStudied += _workMinutes;
 
-    // Record study session in AcademicService with XP reward
+    // Record study session in AcademicService with XP reward silently in background
     final session = StudySession(
       id: 'session_${DateTime.now().millisecondsSinceEpoch}',
       courseId: _selectedCourse?.id ?? '',
@@ -156,19 +157,15 @@ class PomodoroService extends ChangeNotifier {
     );
     _academicService.recordStudySessionAndReward(session, earnedXp: 50);
 
-    _hasPendingCelebration = true;
-
-    // Generate intelligent break recommendation
-    _generateBreakRecommendation();
-
-    // Transition to break
-    _state = PomodoroState.breakTime;
-    _remainingSeconds = _breakMinutes * 60;
-    _startTimer();
+    // Silent reset behavior: Zero popups, zero sound, reset to idle duration
+    _hasPendingCelebration = false;
+    _pendingBreakRecommendation = null;
+    _state = PomodoroState.idle;
+    _remainingSeconds = _workMinutes * 60;
     notifyListeners();
   }
 
-  void _generateBreakRecommendation() {
+  void generateBreakRecommendation() {
     if (_consecutiveMinutesStudied >= 100) {
       _pendingBreakRecommendation =
           'You have completed $_consecutiveMinutesStudied minutes of continuous focus! '

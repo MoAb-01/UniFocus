@@ -5,9 +5,7 @@ import '../../core/services/academic_service.dart';
 import '../../core/services/pomodoro_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/celebration_dialog.dart';
 import '../../core/widgets/pomodoro_timer_widget.dart';
-import 'break_recommendation_dialog.dart';
 
 class PomodoroScreen extends StatefulWidget {
   final PomodoroService pomodoroService;
@@ -41,36 +39,6 @@ class _PomodoroScreenState extends State<PomodoroScreen> {
   void _onServiceUpdate() {
     if (!mounted) return;
     setState(() {});
-
-    // Check for celebration
-    if (widget.pomodoroService.hasPendingCelebration) {
-      widget.pomodoroService.clearCelebration();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        CelebrationDialog.show(
-          context: context,
-          title: 'SESSION CONCLUDED',
-          message: 'Cadence maintained. Great focus work today.',
-          earnedXp: 50,
-          streakDays: widget.academicService.profile.studyStreakDays,
-          extraSubtitle: 'Sprint recorded to your desk ledger.',
-        );
-      });
-    }
-
-    // Check for pending break recommendation
-    final rec = widget.pomodoroService.pendingBreakRecommendation;
-    if (rec != null) {
-      widget.pomodoroService.clearBreakRecommendation();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        showDialog(
-          context: context,
-          builder: (_) => BreakRecommendationDialog(
-            recommendation: rec,
-            onDismiss: () {},
-          ),
-        );
-      });
-    }
   }
 
   void _selectTimerMode(int workMins, int breakMins) {

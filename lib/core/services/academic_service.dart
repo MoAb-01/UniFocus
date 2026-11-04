@@ -169,6 +169,7 @@ class AcademicService extends ChangeNotifier {
 
   // Getters
   UserProfile get profile => _profile;
+  UserProfile? get userProfile => _profile;
   List<Program> get programs => List.unmodifiable(_programs);
   List<Semester> get semesters => List.unmodifiable(_semesters);
   List<TaskItem> get tasks => List.unmodifiable(_tasks);
