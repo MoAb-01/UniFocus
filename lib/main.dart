@@ -23,7 +23,7 @@ void main() async {
   await authService.init();
 
   final academicService = AcademicService(storage);
-  if (authService.currentUserId != null) {
+  if (authService.currentUserId != null && authService.isAuthenticated) {
     await academicService.loadUserData(authService.currentUserId!);
   }
 
@@ -80,8 +80,7 @@ class _UniFocusAppState extends State<UniFocusApp> {
     return MaterialApp(
       title: 'UniFocus',
       debugShowCheckedModeBanner: false,
-      useInheritedMediaQuery: true,
-      locale: DevicePreview.locale(context),
+      locale: DevicePreview.locale(context) ?? currentLocale,
       builder: DevicePreview.appBuilder,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

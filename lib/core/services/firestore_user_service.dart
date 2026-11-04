@@ -16,12 +16,24 @@ class FirestoreUserService {
 
   FirebaseFirestore? get _firestore => _firebaseService.firestore;
   bool get _isAvailable => _firebaseService.isInitialized && _firestore != null;
+  bool get _isAuthenticated => _isAvailable && _firebaseService.auth?.currentUser != null;
+
+  bool _canRead(String uid) {
+    if (!_isAuthenticated) return false;
+    return true;
+  }
+
+  bool _canWrite(String uid) {
+    if (!_isAuthenticated) return false;
+    final currentUid = _firebaseService.auth?.currentUser?.uid;
+    return currentUid != null && currentUid == uid;
+  }
 
   // ---------------------------------------------------------------------------
   // Profile: users/{uid}
   // ---------------------------------------------------------------------------
   Future<UserProfile?> fetchUserProfile(String uid) async {
-    if (!_isAvailable) return null;
+    if (!_canRead(uid)) return null;
     try {
       final doc = await _firestore!.collection('users').doc(uid).get();
       if (!doc.exists || doc.data() == null) return null;
@@ -33,7 +45,7 @@ class FirestoreUserService {
   }
 
   Future<void> saveUserProfile(UserProfile profile) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(profile.id)) return;
     if (profile.id.isEmpty ||
         profile.id == 'user_initial' ||
         profile.id == 'clean_user' ||
@@ -50,7 +62,7 @@ class FirestoreUserService {
   }
 
   Stream<UserProfile?> streamUserProfile(String uid) {
-    if (!_isAvailable) return const Stream.empty();
+    if (!_canRead(uid)) return const Stream.empty();
     return _firestore!.collection('users').doc(uid).snapshots().map((snapshot) {
       if (!snapshot.exists || snapshot.data() == null) return null;
       return UserProfile.fromJson(snapshot.data()!);
@@ -61,7 +73,7 @@ class FirestoreUserService {
   // Settings: users/{uid}/settings
   // ---------------------------------------------------------------------------
   Future<UserSettings> fetchUserSettings(String uid) async {
-    if (!_isAvailable) return const UserSettings();
+    if (!_canRead(uid)) return const UserSettings();
     try {
       final doc = await _firestore!
           .collection('users')
@@ -78,7 +90,7 @@ class FirestoreUserService {
   }
 
   Future<void> saveUserSettings(String uid, UserSettings settings) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       await _firestore!
           .collection('users')
@@ -95,7 +107,7 @@ class FirestoreUserService {
   // Semesters & Courses: users/{uid}/semesters/{semesterId}/courses/{courseId}
   // ---------------------------------------------------------------------------
   Future<List<Semester>> fetchUserSemesters(String uid) async {
-    if (!_isAvailable) return const [];
+    if (!_canRead(uid)) return const [];
     try {
       final semSnapshot = await _firestore!
           .collection('users')
@@ -130,7 +142,7 @@ class FirestoreUserService {
   }
 
   Future<void> saveSemester(String uid, Semester semester) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       final semRef = _firestore!
           .collection('users')
@@ -154,7 +166,7 @@ class FirestoreUserService {
   }
 
   Future<void> deleteSemester(String uid, String semesterId) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       final semRef = _firestore!
           .collection('users')
@@ -175,7 +187,7 @@ class FirestoreUserService {
   }
 
   Future<void> saveCourse(String uid, String semesterId, Course course) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       await _firestore!
           .collection('users')
@@ -191,7 +203,7 @@ class FirestoreUserService {
   }
 
   Future<void> deleteCourse(String uid, String semesterId, String courseId) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       await _firestore!
           .collection('users')
@@ -210,7 +222,7 @@ class FirestoreUserService {
   // Sessions: users/{uid}/sessions/{sessionId}
   // ---------------------------------------------------------------------------
   Future<void> saveSessionSummary(String uid, StudySession session) async {
-    if (!_isAvailable) return;
+    if (!_canWrite(uid)) return;
     try {
       await _firestore!
           .collection('users')
@@ -224,7 +236,7 @@ class FirestoreUserService {
   }
 
   Future<List<StudySession>> fetchSessionHistory(String uid) async {
-    if (!_isAvailable) return const [];
+    if (!_canRead(uid)) return const [];
     try {
       final snapshot = await _firestore!
           .collection('users')
