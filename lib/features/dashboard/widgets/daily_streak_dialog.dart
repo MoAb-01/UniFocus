@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 
@@ -39,6 +40,8 @@ class DailyStreakDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+
     return Center(
       child: Material(
         color: Colors.transparent,
@@ -92,7 +95,7 @@ class DailyStreakDialog extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'DAILY CHECK-IN',
+                              loc.translate('streak_dialog_checkin'),
                               style: AppTypography.courierPrime(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
@@ -118,7 +121,7 @@ class DailyStreakDialog extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'THE TEAM',
+                                loc.translate('streak_dialog_team'),
                                 style: AppTypography.courierPrime(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
@@ -134,7 +137,7 @@ class DailyStreakDialog extends StatelessWidget {
 
                     // Greeting
                     Text(
-                      "You're Rockin It !",
+                      loc.translate('streak_dialog_title'),
                       style: AppTypography.literata(
                         fontSize: 21,
                         fontWeight: FontWeight.w700,
@@ -144,7 +147,9 @@ class DailyStreakDialog extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      "You've logged in $streakDays days in a row. Keep the momentum going for today's classes and homework.",
+                      loc
+                          .translate('streak_dialog_body')
+                          .replaceAll('{days}', '$streakDays'),
                       style: AppTypography.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -169,7 +174,7 @@ class DailyStreakDialog extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'THIS WEEK',
+                                loc.translate('streak_dialog_this_week'),
                                 style: AppTypography.courierPrime(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
@@ -185,7 +190,7 @@ class DailyStreakDialog extends StatelessWidget {
                                   border: Border.all(color: const Color(0xFFFC934F), width: 0.8),
                                 ),
                                 child: Text(
-                                  '+15% XP BOOST',
+                                  loc.translate('streak_dialog_xp_boost'),
                                   style: AppTypography.courierPrime(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w700,
@@ -199,47 +204,47 @@ class DailyStreakDialog extends StatelessWidget {
                           Row(
                             children: [
                               _buildDaySlot(
-                                day: 'MON',
+                                day: loc.translate('day_mon'),
                                 isCompleted: true,
                                 hours: '3.2h',
                                 rotation: -0.05,
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'TUE',
+                                day: loc.translate('day_tue'),
                                 isCompleted: true,
                                 hours: '4.0h',
                                 rotation: 0.04,
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'WED',
+                                day: loc.translate('day_wed'),
                                 isCompleted: true,
                                 hours: '2.5h',
                                 rotation: -0.03,
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'THU',
+                                day: loc.translate('day_thu'),
                                 isCompleted: true,
                                 hours: '3.8h',
                                 rotation: 0.05,
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'FRI',
+                                day: loc.translate('day_fri'),
                                 isToday: true,
-                                hours: 'TODAY',
+                                hours: loc.translate('streak_dialog_today'),
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'SAT',
+                                day: loc.translate('day_sat'),
                                 isPending: true,
                                 hours: '--',
                               ),
                               const SizedBox(width: 4),
                               _buildDaySlot(
-                                day: 'SUN',
+                                day: loc.translate('day_sun'),
                                 isPending: true,
                                 hours: '--',
                               ),
@@ -269,7 +274,7 @@ class DailyStreakDialog extends StatelessWidget {
                           ],
                         ),
                         child: Text(
-                          "Let's Study",
+                          loc.translate('streak_dialog_cta'),
                           style: AppTypography.literata(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
