@@ -181,6 +181,11 @@ class _TasksScreenState extends State<TasksScreen> {
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
                       itemCount: filtered.length,
+                      prototypeItem: TaskItemWidget(
+                        task: filtered.first,
+                        onToggleComplete: (_) {},
+                        onTap: () {},
+                      ),
                       itemBuilder: (context, index) {
                         final task = filtered[index];
                         return TaskItemWidget(

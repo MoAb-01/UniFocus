@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import '../models/study_room.dart';
 
@@ -14,7 +13,9 @@ import '../models/study_room.dart';
 /// - Late joiners calculate target playback position locally:
 ///   `position = positionSeconds + (now - startedAt)` and seek directly.
 class RoomAudioPlayerService {
-  final AudioPlayer? _player;
+  AudioPlayer? _player;
+  final bool _allowPlatformPlayer;
+  bool _playerInitialized = false;
   String? _loadedAudioUrl;
   String? _currentTrackId;
   bool _isPlaying = false;
@@ -25,12 +26,8 @@ class RoomAudioPlayerService {
   RoomAudioPlayerService({
     AudioPlayer? player,
     bool? initializePlatformPlayer,
-  }) : _player = player ??
-            ((initializePlatformPlayer ?? !_isTestEnvironment())
-                ? _createSafePlayer()
-                : null) {
-    _init();
-  }
+  })  : _player = player,
+        _allowPlatformPlayer = initializePlatformPlayer ?? !_isTestEnvironment();
 
   static bool _isTestEnvironment() {
     try {
@@ -50,13 +47,20 @@ class RoomAudioPlayerService {
     }
   }
 
-  void _init() {
-    try {
-      _player?.setReleaseMode(ReleaseMode.loop);
-      _player?.setVolume(_localVolume);
-    } catch (e) {
-      debugPrint('[RoomAudio] Initialization error: $e');
+  AudioPlayer? _ensurePlayer() {
+    if (_player == null && _allowPlatformPlayer) {
+      _player = _createSafePlayer();
     }
+    if (_player != null && !_playerInitialized) {
+      _playerInitialized = true;
+      try {
+        _player?.setReleaseMode(ReleaseMode.loop);
+        _player?.setVolume(_isMuted ? 0.0 : _localVolume);
+      } catch (e) {
+        debugPrint('[RoomAudio] Initialization error: $e');
+      }
+    }
+    return _player;
   }
 
   bool get isPlaying => _isPlaying;
@@ -73,20 +77,22 @@ class RoomAudioPlayerService {
     _isMuted = isLocalMuted;
     _localVolume = localVolume;
 
-    // 1. Update volume immediately
-    final effectiveVolume = isLocalMuted ? 0.0 : localVolume.clamp(0.0, 1.0);
-    try {
-      await _player?.setVolume(effectiveVolume);
-    } catch (e) {
-      debugPrint('[RoomAudio] setVolume failed: $e');
-    }
-
     final targetUrl = musicState.audioUrl;
-    if (targetUrl.isEmpty) {
+    if (targetUrl.isEmpty || (!musicState.isPlaying && !_isPlaying)) {
       if (_isPlaying) {
         await pause();
       }
       return;
+    }
+
+    final player = _ensurePlayer();
+
+    // 1. Update volume immediately
+    final effectiveVolume = isLocalMuted ? 0.0 : localVolume.clamp(0.0, 1.0);
+    try {
+      await player?.setVolume(effectiveVolume);
+    } catch (e) {
+      debugPrint('[RoomAudio] setVolume failed: $e');
     }
 
     final trackChanged = _currentTrackId != musicState.trackId || _loadedAudioUrl != targetUrl;
@@ -98,13 +104,13 @@ class RoomAudioPlayerService {
       _currentTrackId = musicState.trackId;
       _loadedAudioUrl = targetUrl;
       try {
-        await _player?.stop();
-        if (_player != null) {
+        await player?.stop();
+        if (player != null) {
           if (targetUrl.startsWith('asset://') || targetUrl.startsWith('assets/')) {
             final assetPath = targetUrl.replaceFirst('asset://', '').replaceFirst('assets/', '');
-            await _player!.setSource(AssetSource(assetPath));
+            await player.setSource(AssetSource(assetPath));
           } else {
-            await _player!.setSource(UrlSource(targetUrl));
+            await player.setSource(UrlSource(targetUrl));
           }
         }
       } catch (e) {
@@ -117,9 +123,9 @@ class RoomAudioPlayerService {
       if (!_isPlaying || trackChanged) {
         try {
           if (targetPositionSec > 0) {
-            await _player?.seek(targetDuration);
+            await player?.seek(targetDuration);
           }
-          await _player?.resume();
+          await player?.resume();
           _isPlaying = true;
           _lastSyncTime = DateTime.now();
         } catch (e) {
@@ -131,12 +137,12 @@ class RoomAudioPlayerService {
         if (_lastSyncTime == null || now.difference(_lastSyncTime!).inSeconds >= 5) {
           _lastSyncTime = now;
           try {
-            final curPos = await _player?.getCurrentPosition();
+            final curPos = await player?.getCurrentPosition();
             if (curPos != null) {
               final drift = (curPos.inSeconds - targetPositionSec).abs();
               if (drift > 3) {
                 debugPrint('[RoomAudio] Drift detected ($drift s). Re-seeking to $targetPositionSec s');
-                await _player?.seek(targetDuration);
+                await player?.seek(targetDuration);
               }
             }
           } catch (_) {}
@@ -145,10 +151,10 @@ class RoomAudioPlayerService {
     } else {
       if (_isPlaying) {
         try {
-          await _player?.pause();
+          await player?.pause();
           _isPlaying = false;
           if (targetPositionSec > 0) {
-            await _player?.seek(targetDuration);
+            await player?.seek(targetDuration);
           }
         } catch (e) {
           debugPrint('[RoomAudio] Pause error: $e');
@@ -169,7 +175,7 @@ class RoomAudioPlayerService {
   Future<void> resume() async {
     _isPlaying = true;
     try {
-      await _player?.resume();
+      await _ensurePlayer()?.resume();
     } catch (e) {
       debugPrint('[RoomAudio] resume error: $e');
     }

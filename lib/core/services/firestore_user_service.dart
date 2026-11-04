@@ -238,12 +238,16 @@ class FirestoreUserService {
   Future<List<StudySession>> fetchSessionHistory(String uid) async {
     if (!_canRead(uid)) return const [];
     try {
+      final now = DateTime.now();
+      final startOfToday = DateTime(now.year, now.month, now.day);
+      final startOfWeek = startOfToday.subtract(Duration(days: now.weekday - 1));
+      final startOfWeekTimestamp = startOfWeek.toIso8601String();
+
       final snapshot = await _firestore!
           .collection('users')
           .doc(uid)
           .collection('sessions')
-          .orderBy('timestamp', descending: true)
-          .limit(50)
+          .where('startedAt', isGreaterThanOrEqualTo: startOfWeekTimestamp)
           .get();
 
       return snapshot.docs.map((doc) => StudySession.fromJson(doc.data())).toList();

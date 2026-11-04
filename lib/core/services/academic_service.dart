@@ -6,6 +6,7 @@ import '../models/course.dart';
 import '../models/task_item.dart';
 import '../models/calendar_event.dart';
 import '../models/study_session.dart';
+import '../models/daily_habit_slot.dart';
 import '../models/scanned_document.dart';
 import '../utils/grade_calculator.dart';
 import 'storage_service.dart';
@@ -516,14 +517,74 @@ class AcademicService extends ChangeNotifier {
 
   int get focusMinutesThisWeek {
     final now = DateTime.now();
-    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final weekStart = startOfToday.subtract(Duration(days: now.weekday - 1));
     int total = 0;
     for (final s in _sessions) {
-      if (s.timestamp.isAfter(weekStart)) {
+      if (!s.timestamp.isBefore(weekStart)) {
         total += s.durationMinutes;
       }
     }
     return total;
+  }
+
+  /// Aggregates completed study session durations for the current calendar week (Mon–Sun).
+  List<DailyHabitSlot> getWeeklyStudySlots({DateTime? referenceDate}) {
+    final now = referenceDate ?? DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final startOfWeek = startOfToday.subtract(Duration(days: now.weekday - 1));
+    final endOfWeek = startOfWeek.add(const Duration(days: 7));
+
+    final minutesByWeekday = <int, int>{
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+      5: 0,
+      6: 0,
+      7: 0,
+    };
+
+    for (final s in _sessions) {
+      if (!s.completed) continue;
+      if (!s.timestamp.isBefore(startOfWeek) && s.timestamp.isBefore(endOfWeek)) {
+        final wd = s.timestamp.weekday;
+        minutesByWeekday[wd] = (minutesByWeekday[wd] ?? 0) + s.durationMinutes;
+      }
+    }
+
+    const dayKeys = [
+      'day_mon',
+      'day_tue',
+      'day_wed',
+      'day_thu',
+      'day_fri',
+      'day_sat',
+      'day_sun',
+    ];
+    const defaultAbbrs = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+    final slots = <DailyHabitSlot>[];
+    for (int wd = 1; wd <= 7; wd++) {
+      final totalMinutes = minutesByWeekday[wd] ?? 0;
+      final hours = totalMinutes / 60.0;
+      final isToday = wd == now.weekday;
+      final isCompleted = totalMinutes > 0;
+      final displayHours = isCompleted ? '${hours.toStringAsFixed(1)}h' : '--';
+
+      slots.add(
+        DailyHabitSlot(
+          weekday: wd,
+          dayKey: dayKeys[wd - 1],
+          defaultAbbr: defaultAbbrs[wd - 1],
+          hours: hours,
+          displayHours: displayHours,
+          isCompleted: isCompleted,
+          isToday: isToday,
+        ),
+      );
+    }
+    return slots;
   }
 
   Map<String, int> get focusMinutesByCourse {

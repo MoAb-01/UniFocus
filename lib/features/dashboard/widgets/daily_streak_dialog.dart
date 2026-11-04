@@ -1,46 +1,116 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/models/daily_habit_slot.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 
+export '../../../core/models/daily_habit_slot.dart';
+
 class DailyStreakDialog extends StatelessWidget {
+  static const String kLastDailyCheckInDateKey = 'last_daily_checkin_date';
+
   final int streakDays;
+  final List<DailyHabitSlot>? weeklySlots;
 
   const DailyStreakDialog({
     super.key,
     required this.streakDays,
+    this.weeklySlots,
   });
+
+  static String formatDate(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
 
   static Future<void> show({
     required BuildContext context,
     required int streakDays,
-  }) {
-    return showGeneralDialog(
+    List<DailyHabitSlot>? weeklySlots,
+    bool forceShowForTesting = false,
+  }) async {
+    if (!forceShowForTesting) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final todayStr = formatDate(DateTime.now());
+        final lastDate = prefs.getString(kLastDailyCheckInDateKey);
+        if (lastDate == todayStr) {
+          return;
+        }
+      } catch (_) {}
+    }
+
+    if (!context.mounted) return;
+
+    await showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Daily Streak Dialog',
       barrierColor: Colors.black.withValues(alpha: 0.45),
-      transitionDuration: const Duration(milliseconds: 450),
-      pageBuilder: (ctx, anim1, anim2) => DailyStreakDialog(streakDays: streakDays),
+      transitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (ctx, anim1, anim2) => DailyStreakDialog(
+        streakDays: streakDays,
+        weeklySlots: weeklySlots,
+      ),
       transitionBuilder: (ctx, anim, secondaryAnim, child) {
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0.0, 0.2),
-            end: Offset.zero,
-          ).animate(curved),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
-            child: FadeTransition(opacity: anim, child: child),
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.0, 0.08),
+              end: Offset.zero,
+            ).animate(curved),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+              child: child,
+            ),
           ),
         );
       },
     );
   }
 
+  List<DailyHabitSlot> _effectiveSlots() {
+    if (weeklySlots != null && weeklySlots!.length == 7) {
+      return weeklySlots!;
+    }
+    final todayWeekday = DateTime.now().weekday;
+    const dayKeys = [
+      'day_mon',
+      'day_tue',
+      'day_wed',
+      'day_thu',
+      'day_fri',
+      'day_sat',
+      'day_sun',
+    ];
+    const defaultAbbrs = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    return List<DailyHabitSlot>.generate(7, (index) {
+      final wd = index + 1;
+      return DailyHabitSlot(
+        weekday: wd,
+        dayKey: dayKeys[index],
+        defaultAbbr: defaultAbbrs[index],
+        hours: 0.0,
+        displayHours: '--',
+        isCompleted: false,
+        isToday: wd == todayWeekday,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final slots = _effectiveSlots();
+    const rotations = [-0.05, 0.04, -0.03, 0.05, -0.04, 0.03, -0.02];
 
     return Center(
       child: Material(
@@ -203,51 +273,21 @@ class DailyStreakDialog extends StatelessWidget {
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              _buildDaySlot(
-                                day: loc.translate('day_mon'),
-                                isCompleted: true,
-                                hours: '3.2h',
-                                rotation: -0.05,
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_tue'),
-                                isCompleted: true,
-                                hours: '4.0h',
-                                rotation: 0.04,
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_wed'),
-                                isCompleted: true,
-                                hours: '2.5h',
-                                rotation: -0.03,
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_thu'),
-                                isCompleted: true,
-                                hours: '3.8h',
-                                rotation: 0.05,
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_fri'),
-                                isToday: true,
-                                hours: loc.translate('streak_dialog_today'),
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_sat'),
-                                isPending: true,
-                                hours: '--',
-                              ),
-                              const SizedBox(width: 4),
-                              _buildDaySlot(
-                                day: loc.translate('day_sun'),
-                                isPending: true,
-                                hours: '--',
-                              ),
+                              for (int i = 0; i < slots.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 4),
+                                _buildDaySlot(
+                                  day: loc.translate(slots[i].dayKey),
+                                  isCompleted: slots[i].isCompleted,
+                                  isToday: slots[i].isToday,
+                                  isPending: !slots[i].isCompleted && !slots[i].isToday,
+                                  hours: slots[i].isCompleted
+                                      ? slots[i].displayHours
+                                      : (slots[i].isToday
+                                          ? loc.translate('streak_dialog_today')
+                                          : slots[i].displayHours),
+                                  rotation: rotations[i % rotations.length],
+                                ),
+                              ],
                             ],
                           ),
                         ],
@@ -257,7 +297,16 @@ class DailyStreakDialog extends StatelessWidget {
 
                     // Action Push Button
                     GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: () async {
+                        Navigator.of(context).pop();
+                        try {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString(
+                            kLastDailyCheckInDateKey,
+                            formatDate(DateTime.now()),
+                          );
+                        } catch (_) {}
+                      },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         alignment: Alignment.center,
@@ -332,20 +381,20 @@ class DailyStreakDialog extends StatelessWidget {
                 width: isToday ? 1.2 : 0.8,
               ),
             ),
-            child: isToday
-                ? const Icon(
-                    Icons.local_fire_department,
-                    size: 16,
-                    color: Color(0xFF994703),
+            child: isCompleted
+                ? Transform.rotate(
+                    angle: rotation,
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: isToday ? const Color(0xFF994703) : const Color(0xFF2E5339),
+                    ),
                   )
-                : (isCompleted
-                    ? Transform.rotate(
-                        angle: rotation,
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 15,
-                          color: Color(0xFF2E5339),
-                        ),
+                : (isToday
+                    ? const Icon(
+                        Icons.local_fire_department,
+                        size: 16,
+                        color: Color(0xFF994703),
                       )
                     : Text(
                         '--',

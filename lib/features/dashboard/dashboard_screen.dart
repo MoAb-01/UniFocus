@@ -48,7 +48,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       DailyStreakDialog.show(
         context: context,
-        streakDays: widget.academicService.userProfile?.studyStreakDays ?? 14,
+        streakDays: widget.academicService.profile.studyStreakDays,
+        weeklySlots: widget.academicService.getWeeklyStudySlots(),
       );
     });
   }

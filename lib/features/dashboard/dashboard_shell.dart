@@ -31,22 +31,29 @@ class DashboardShell extends StatefulWidget {
 
 class _DashboardShellState extends State<DashboardShell> {
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = {0};
   late final PomodoroService _pomodoroService;
-  late final StudyTogetherService _studyTogetherService;
+  StudyTogetherService? _studyTogetherService;
 
   @override
   void initState() {
     super.initState();
     _pomodoroService = PomodoroService(widget.academicService);
-    _studyTogetherService = StudyTogetherService(widget.academicService);
-    _studyTogetherService.addListener(_onStudyServiceChanged);
+  }
+
+  StudyTogetherService _ensureStudyTogetherService() {
+    if (_studyTogetherService == null) {
+      _studyTogetherService = StudyTogetherService(widget.academicService);
+      _studyTogetherService!.addListener(_onStudyServiceChanged);
+    }
+    return _studyTogetherService!;
   }
 
   @override
   void dispose() {
-    _studyTogetherService.removeListener(_onStudyServiceChanged);
+    _studyTogetherService?.removeListener(_onStudyServiceChanged);
     _pomodoroService.dispose();
-    _studyTogetherService.dispose();
+    _studyTogetherService?.dispose();
     super.dispose();
   }
 
@@ -55,38 +62,66 @@ class _DashboardShellState extends State<DashboardShell> {
   }
 
   void _onNavigateTab(int index) {
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _visitedTabs.add(index);
+      if (index == 3) {
+        _ensureStudyTogetherService();
+      }
+    });
+  }
+
+  Widget _buildLazyTab(int index, Widget Function() builder) {
+    if (!_visitedTabs.contains(index)) {
+      return const SizedBox.shrink();
+    }
+    return builder();
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeRoom = _studyTogetherService.activeRoom;
+    final activeRoom = _studyTogetherService?.activeRoom;
     final isInsideActiveArena = activeRoom != null &&
         (activeRoom.status == StudyRoomStatus.active ||
             activeRoom.status == StudyRoomStatus.breakMode ||
             activeRoom.status == StudyRoomStatus.groupBreakRequested);
 
     final screens = [
-      DashboardScreen(
-        academicService: widget.academicService,
-        pomodoroService: _pomodoroService,
-        onNavigateTab: _onNavigateTab,
+      _buildLazyTab(
+        0,
+        () => DashboardScreen(
+          academicService: widget.academicService,
+          pomodoroService: _pomodoroService,
+          onNavigateTab: _onNavigateTab,
+        ),
       ),
-      CalendarScreen(
-        academicService: widget.academicService,
+      _buildLazyTab(
+        1,
+        () => CalendarScreen(
+          academicService: widget.academicService,
+        ),
       ),
-      PomodoroScreen(
-        pomodoroService: _pomodoroService,
-        academicService: widget.academicService,
+      _buildLazyTab(
+        2,
+        () => PomodoroScreen(
+          pomodoroService: _pomodoroService,
+          academicService: widget.academicService,
+        ),
       ),
-      StudyTogetherEntryScreen(
-        studyService: _studyTogetherService,
-        academicService: widget.academicService,
+      _buildLazyTab(
+        3,
+        () => StudyTogetherEntryScreen(
+          studyService: _ensureStudyTogetherService(),
+          academicService: widget.academicService,
+        ),
       ),
-      ProfileScreen(
-        academicService: widget.academicService,
-        storage: widget.storage,
-        authService: widget.authService,
+      _buildLazyTab(
+        4,
+        () => ProfileScreen(
+          academicService: widget.academicService,
+          storage: widget.storage,
+          authService: widget.authService,
+        ),
       ),
     ];
 
