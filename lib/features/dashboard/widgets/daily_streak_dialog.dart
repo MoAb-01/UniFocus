@@ -248,53 +248,7 @@ class DailyStreakDialog extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-
-                    // Tear-Off Memo Card
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF1EC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF2B2421), width: 1.0),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.push_pin,
-                                size: 12,
-                                color: Color(0xFF994703),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'DAILY NOTE',
-                                style: AppTypography.courierPrime(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                  color: const Color(0xFF994703),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            '“The first way to eat an elephant, is bite by bite :)”',
-                            style: AppTypography.literata(
-                              fontSize: 12.5,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF211A17),
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
 
                     // Action Push Button
                     GestureDetector(

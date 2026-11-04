@@ -41,8 +41,7 @@ void main() {
     expect(find.text('THIS WEEK'), findsOneWidget);
     expect(find.text('+15% XP BOOST'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('DAILY NOTE'), findsOneWidget);
-    expect(find.text('“The first way to eat an elephant, is bite by bite :)”'), findsOneWidget);
+    expect(find.text('DAILY NOTE'), findsNothing);
     expect(find.text("Let's Study"), findsOneWidget);
 
     // Tap CTA to close
@@ -53,3 +52,4 @@ void main() {
     expect(find.text("You're Rockin It !"), findsNothing);
   });
 }
+
