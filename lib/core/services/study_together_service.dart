@@ -334,15 +334,16 @@ class StudyTogetherService extends ChangeNotifier {
     final now = DateTime.now();
     final sessionStart = now.add(const Duration(seconds: 3));
 
+    // Optimistically advance local room state immediately so UI transitions to countdown & active session
+    _activeRoom = _activeRoom!.copyWith(
+      status: StudyRoomStatus.active,
+      countdownStartedAt: now,
+      sessionStartedAt: sessionStart,
+    );
+    notifyListeners();
+
     if (_roomRepository.isAvailable) {
       _roomRepository.startSession(_activeRoom!.id);
-    } else {
-      _activeRoom = _activeRoom!.copyWith(
-        status: StudyRoomStatus.active,
-        countdownStartedAt: now,
-        sessionStartedAt: sessionStart,
-      );
-      notifyListeners();
     }
   }
 

@@ -17,3 +17,4 @@ class DailyHabitSlot {
     required this.isToday,
   });
 }
+
