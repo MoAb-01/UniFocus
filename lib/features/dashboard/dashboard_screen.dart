@@ -28,7 +28,6 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _activeTabMinutes = 25; // 50, 10, or 25
   int _extraSecondsOffset = 0;
-  bool _ambientPlaying = true;
 
   @override
   void initState() {
@@ -641,28 +640,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () => setState(() => _ambientPlaying = !_ambientPlaying),
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: _ambientPlaying
-                    ? AppColors.surfaceContainer
-                    : AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.graphic_eq_rounded,
-                size: 16,
-                color: _ambientPlaying
-                    ? AppColors.onSurface
-                    : AppColors.onSurfaceVariant,
-              ),
             ),
           ),
         ],
