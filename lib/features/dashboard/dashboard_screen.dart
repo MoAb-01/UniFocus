@@ -630,28 +630,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                RichText(
+                Text(
+                  'Lo-Fi Rainy Attic',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: AppTypography.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onSurface,
-                    ),
-                    children: [
-                      const TextSpan(text: 'Lo-Fi Rainy Attic '),
-                      TextSpan(
-                        text: _ambientPlaying
-                            ? '• Rain & Mech Switches'
-                            : '• Deck Muted',
-                        style: AppTypography.courierPrime(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.secondary,
-                        ),
-                      ),
-                    ],
+                  style: AppTypography.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface,
                   ),
                 ),
               ],
@@ -740,29 +726,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'LEDGER',
-                  style: AppTypography.courierPrime(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  'NO. 842',
-                  style: AppTypography.courierPrime(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.secondary,
                   ),
                 ),
               ],
@@ -1152,23 +1115,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       serviceTasks = widget.academicService.tasks;
     } catch (_) {}
 
-    final now = DateTime.now();
-    const months = [
-      'JAN',
-      'FEB',
-      'MAR',
-      'APR',
-      'MAY',
-      'JUN',
-      'JUL',
-      'AUG',
-      'SEP',
-      'OCT',
-      'NOV',
-      'DEC',
-    ];
-    final dateStamp = '${months[(now.month - 1).clamp(0, 11)]} ${now.day}';
-
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -1190,43 +1136,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 6),
-              // Docket Header & Date Pill
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        "Today's Tasks",
-                        style: AppTypography.literata(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onSurface,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainer, // #F9EBE6
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          dateStamp,
-                          style: AppTypography.courierPrime(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              // Docket Header
+              Text(
+                "Today's Tasks",
+                style: AppTypography.literata(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onSurface,
+                  letterSpacing: -0.3,
+                ),
               ),
               const SizedBox(height: 16),
 
