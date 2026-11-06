@@ -1182,8 +1182,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // Stitched Dashed Button: PIN NEW TASK
               GestureDetector(
                 onTap: _showAddDocketDialog,
-                child: const CustomPaint(
-                  painter: _DashedBorderPainter(
+                child: CustomPaint(
+                  painter: const _DashedBorderPainter(
                     color: AppColors.outline,
                     borderRadius: 16,
                   ),
