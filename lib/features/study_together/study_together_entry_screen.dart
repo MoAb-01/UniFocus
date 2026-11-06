@@ -237,19 +237,34 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
 
     return Scaffold(
       backgroundColor: _paper,
+      appBar: AppBar(
+        title: Text(
+          'TOGETHER',
+          style: AppTypography.literata(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+          ),
+        ),
+        centerTitle: false,
+        backgroundColor: _paper,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Header Strip
+                  // 1. Header Strip (Subtitle)
                   _buildHeaderStrip(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
                   // 2. 2x Boost Event Banner
                   _buildBoostEventBanner(),
@@ -278,36 +293,20 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
   // ---------------------------------------------------------------------------
   Widget _buildHeaderStrip() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Together!',
-            style: AppTypography.literata(
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
-              color: _ink,
-              letterSpacing: -0.5,
-              height: 1.05,
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          'Study and Have Fun With Your Friends!',
+          textAlign: TextAlign.center,
+          style: AppTypography.literata(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            fontStyle: FontStyle.italic,
+            color: _rust,
+            height: 1.3,
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: Text(
-              'Study and Have Fun With Your Friends!',
-              textAlign: TextAlign.center,
-              style: AppTypography.literata(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                fontStyle: FontStyle.italic,
-                color: _rust,
-                height: 1.3,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
