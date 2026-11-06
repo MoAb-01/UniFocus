@@ -113,6 +113,7 @@ class _DashboardShellState extends State<DashboardShell> {
         () => StudyTogetherEntryScreen(
           studyService: _ensureStudyTogetherService(),
           academicService: widget.academicService,
+          onNavigateTab: _onNavigateTab,
         ),
       ),
       _buildLazyTab(
