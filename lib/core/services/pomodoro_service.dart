@@ -18,6 +18,7 @@ class PomodoroService extends ChangeNotifier {
   int _workMinutes = 50;
   int _breakMinutes = 10;
   int _remainingSeconds = 50 * 60;
+  bool _isBreakMode = false;
   PomodoroState _state = PomodoroState.idle;
   Timer? _timer;
 
@@ -36,10 +37,10 @@ class PomodoroService extends ChangeNotifier {
   int get workMinutes => _workMinutes;
   int get breakMinutes => _breakMinutes;
   int get remainingSeconds => _remainingSeconds;
-  int get totalSeconds => (_state == PomodoroState.breakTime ? _breakMinutes : _workMinutes) * 60;
+  int get totalSeconds => (_isBreakMode || _state == PomodoroState.breakTime ? _breakMinutes : _workMinutes) * 60;
   PomodoroState get state => _state;
   bool get isRunning => _state == PomodoroState.running;
-  bool get isBreak => _state == PomodoroState.breakTime;
+  bool get isBreak => _isBreakMode || _state == PomodoroState.breakTime;
   Course? get selectedCourse => _selectedCourse;
   TaskItem? get selectedTask => _selectedTask;
   int get completedSessionsToday => _completedSessionsToday;
@@ -66,9 +67,28 @@ class PomodoroService extends ChangeNotifier {
     _breakMinutes = breakMinutes;
     if (_state == PomodoroState.idle || _state == PomodoroState.paused) {
       _timer?.cancel();
+      _isBreakMode = false;
       _state = PomodoroState.idle;
       _remainingSeconds = _workMinutes * 60;
     }
+    notifyListeners();
+  }
+
+  void switchToBreak({int minutes = 10}) {
+    _timer?.cancel();
+    _breakMinutes = minutes;
+    _isBreakMode = true;
+    _state = PomodoroState.idle;
+    _remainingSeconds = _breakMinutes * 60;
+    notifyListeners();
+  }
+
+  void switchToFocus({int? minutes}) {
+    _timer?.cancel();
+    if (minutes != null) _workMinutes = minutes;
+    _isBreakMode = false;
+    _state = PomodoroState.idle;
+    _remainingSeconds = _workMinutes * 60;
     notifyListeners();
   }
 
@@ -90,14 +110,15 @@ class PomodoroService extends ChangeNotifier {
   void reset() {
     _timer?.cancel();
     _state = PomodoroState.idle;
-    _remainingSeconds = _workMinutes * 60;
+    _remainingSeconds = (_isBreakMode ? _breakMinutes : _workMinutes) * 60;
     notifyListeners();
   }
 
   void skipToNextPhase() {
     _timer?.cancel();
-    if (_state == PomodoroState.breakTime) {
+    if (_isBreakMode || _state == PomodoroState.breakTime) {
       // Break finished, return to focus mode
+      _isBreakMode = false;
       _state = PomodoroState.idle;
       _remainingSeconds = _workMinutes * 60;
     } else {
@@ -120,12 +141,13 @@ class PomodoroService extends ChangeNotifier {
         notifyListeners();
       } else {
         _timer?.cancel();
-        if (_state == PomodoroState.running) {
-          _onFocusSessionCompleted();
-        } else if (_state == PomodoroState.breakTime) {
+        if (_isBreakMode || _state == PomodoroState.breakTime) {
+          _isBreakMode = false;
           _state = PomodoroState.idle;
           _remainingSeconds = _workMinutes * 60;
           notifyListeners();
+        } else if (_state == PomodoroState.running) {
+          _onFocusSessionCompleted();
         }
       }
     });
@@ -160,6 +182,7 @@ class PomodoroService extends ChangeNotifier {
     // Silent reset behavior: Zero popups, zero sound, reset to idle duration
     _hasPendingCelebration = false;
     _pendingBreakRecommendation = null;
+    _isBreakMode = false;
     _state = PomodoroState.idle;
     _remainingSeconds = _workMinutes * 60;
     notifyListeners();

@@ -62,7 +62,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _onServiceUpdate() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        if (widget.pomodoroService.isBreak) {
+          _activeTabMinutes = 10;
+        } else {
+          _activeTabMinutes = widget.pomodoroService.workMinutes;
+        }
+      });
+    }
   }
 
   // Safe getters to prevent any DDC hot-reload undefined TypeError
@@ -130,10 +138,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
     try {
       if (minutes == 10) {
-        widget.pomodoroService.setDurations(workMinutes: 50, breakMinutes: 10);
+        widget.pomodoroService.switchToBreak(minutes: 10);
       } else if (minutes == 25) {
+        widget.pomodoroService.switchToFocus(minutes: 25);
         widget.pomodoroService.setDurations(workMinutes: 25, breakMinutes: 5);
       } else {
+        widget.pomodoroService.switchToFocus(minutes: 50);
         widget.pomodoroService.setDurations(workMinutes: 50, breakMinutes: 10);
       }
     } catch (_) {}
@@ -767,35 +777,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         progress: progress,
                       ),
                       child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$mins:$secs',
-                              style: AppTypography.literata(
-                                fontSize: 54,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onSurface,
-                                letterSpacing: -1.0,
-                                height: 1.0,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _activeTabMinutes == 10
-                                  ? 'REST INTERVAL'
-                                  : 'DEEP WORK BLOCK',
-                              style: AppTypography.courierPrime(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.0,
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          '$mins:$secs',
+                          style: AppTypography.literata(
+                            fontSize: 54,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                            letterSpacing: -1.0,
+                            height: 1.0,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
                         ),
                       ),
                     ),
