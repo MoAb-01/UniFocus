@@ -179,7 +179,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             side: const BorderSide(color: AppColors.onSurface, width: 1.5),
           ),
           title: Text(
-            'Pin New Docket Card',
+            'Pin New Task',
             style: AppTypography.literata(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -1179,10 +1179,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
               const SizedBox(height: 4),
 
-              // Stitched Dashed Button: PIN NEW DOCKET CARD
+              // Stitched Dashed Button: PIN NEW TASK
               GestureDetector(
                 onTap: _showAddDocketDialog,
-                child: CustomPaint(
+                child: const CustomPaint(
                   painter: _DashedBorderPainter(
                     color: AppColors.outline,
                     borderRadius: 16,
@@ -1206,7 +1206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                     child: Text(
-                      'PIN NEW DOCKET CARD',
+                      'PIN NEW TASK',
                       style: AppTypography.courierPrime(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
