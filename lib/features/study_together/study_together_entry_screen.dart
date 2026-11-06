@@ -46,17 +46,10 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
     blurRadius: 0,
   );
 
-  static const BoxShadow _smallLedgeShadow = BoxShadow(
-    color: _ink,
-    offset: Offset(0, 2.5),
-    blurRadius: 0,
-  );
-
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _titleController = TextEditingController(text: 'Finals Prep');
   String _selectedCourse = 'General Study';
   _DeskPassMode _deskPassMode = _DeskPassMode.join;
-  int _selectedDeskCount = 6;
   bool _isJoining = false;
   bool _isCreating = false;
   String? _dismissedRoomId;
@@ -262,12 +255,11 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
                   _buildBoostEventBanner(),
                   const SizedBox(height: 16),
 
-                  // 3. Active Study Tables (Live Desk Preview or Invite Banner)
-                  if (hasActiveRoom)
-                    _buildActiveRoomBanner(activeRoom)
-                  else
-                    _buildEmptyRoomInviteBanner(),
-                  const SizedBox(height: 16),
+                  // 3. Active Study Tables (Live Desk Preview - Only shown when active session exists)
+                  if (hasActiveRoom) ...[
+                    _buildActiveRoomBanner(activeRoom),
+                    const SizedBox(height: 16),
+                  ],
 
                   // 4. Unified "Desk Pass" Container (Join or Create Table)
                   _buildDeskPassContainer(),
@@ -422,12 +414,12 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 3A. Active Room Banner (Live Desk Preview)
+  // 3. Active Room Banner (Live Desk Preview)
   // ---------------------------------------------------------------------------
   Widget _buildActiveRoomBanner(StudyRoom room) {
-    final maxMembers = _selectedDeskCount;
     final members = room.participants;
     final memberCount = members.length;
+    final maxMembers = memberCount > 6 ? memberCount : 6;
     final chairsLeft = (maxMembers - memberCount).clamp(0, maxMembers);
 
     const avatarPalette = <Color>[
@@ -525,7 +517,7 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
                               height: 24,
                               decoration: BoxDecoration(
                                 color: bgColor,
-                                shape: BoxShape.circle,
+                                borderRadius: BorderRadius.circular(4),
                                 border: Border.all(color: _ink, width: 1.2),
                               ),
                               alignment: Alignment.center,
@@ -553,9 +545,9 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
                           ],
                         );
                       } else {
-                        // Empty dashed seat circle
+                        // Empty dashed seat square
                         return const CustomPaint(
-                          painter: _DashedSeatCirclePainter(
+                          painter: _DashedSeatSquarePainter(
                             color: Color(0x66211A17),
                           ),
                           child: SizedBox(
@@ -595,108 +587,6 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
           _TactileDismissButton(
             label: 'Dismiss',
             onPressed: _handleDismissActiveBanner,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 3B. Invite Banner (When No Room is Active)
-  // ---------------------------------------------------------------------------
-  Widget _buildEmptyRoomInviteBanner() {
-    final maxMembers = _selectedDeskCount;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _paper,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _ink, width: 2.0),
-        boxShadow: const [_ledgeShadow],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Tag Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: _mint,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: _ink, width: 1.0),
-            ),
-            child: Text(
-              'OPEN STUDY TABLE (0/$maxMembers)',
-              style: AppTypography.courierPrime(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: _mintDark,
-                letterSpacing: 0.4,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          Text(
-            'Start a Study Table With Friends',
-            style: AppTypography.literata(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: _ink,
-              height: 1.25,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Grab a seat, share your room pass code, and study side-by-side.',
-            style: AppTypography.plusJakartaSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: _ink.withValues(alpha: 0.70),
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Empty Seats Preview Row
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              color: _stationery,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: _ink.withValues(alpha: 0.20),
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  children: List.generate(maxMembers, (_) {
-                    return const CustomPaint(
-                      painter: _DashedSeatCirclePainter(
-                        color: Color(0x66211A17),
-                      ),
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                      ),
-                    );
-                  }),
-                ),
-                Text(
-                  '$maxMembers Chairs Left',
-                  style: AppTypography.courierPrime(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: _forest,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -889,46 +779,6 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Desk Count Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'DESK COUNT',
-              style: AppTypography.courierPrime(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-                letterSpacing: 0.6,
-              ),
-            ),
-            Text(
-              'TABLE CAPACITY',
-              style: AppTypography.courierPrime(
-                fontSize: 9,
-                fontWeight: FontWeight.w400,
-                color: _ink.withValues(alpha: 0.60),
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-
-        // Desk Count Selector Chips: [ 4 Desks ] | [ 6 Desks ]
-        Row(
-          children: [
-            Expanded(
-              child: _buildDeskCountChip(count: 4),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildDeskCountChip(count: 6),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
         // Create Room Button
         _TactileLedgeButton(
           label: _isCreating ? 'Creating Room...' : 'Create Room',
@@ -938,46 +788,6 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
           onPressed: _isCreating ? null : _handleCreateRoom,
         ),
       ],
-    );
-  }
-
-  Widget _buildDeskCountChip({required int count}) {
-    final isSelected = _selectedDeskCount == count;
-
-    return _TactileScaleWrapper(
-      onTap: () => setState(() => _selectedDeskCount = count),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? _ink : _stationery,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _ink, width: 2.0),
-          boxShadow: isSelected ? const [_smallLedgeShadow] : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: isSelected ? _mint : _ink.withValues(alpha: 0.40),
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              '[ $count Desks ]',
-              style: AppTypography.courierPrime(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? _paper : _ink.withValues(alpha: 0.70),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1254,26 +1064,32 @@ class _HostCrownPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Dashed circular seat placeholder for empty desks.
-class _DashedSeatCirclePainter extends CustomPainter {
+/// Dashed rounded square seat placeholder for empty desks.
+class _DashedSeatSquarePainter extends CustomPainter {
   final Color color;
 
-  const _DashedSeatCirclePainter({required this.color});
+  const _DashedSeatSquarePainter({
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 1.2;
 
     final rect = Offset.zero & size;
-    final path = Path()..addOval(rect.deflate(1.0));
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.6),
+      const Radius.circular(4.0),
+    );
+    final path = Path()..addRRect(rrect);
 
     for (final PathMetric metric in path.computeMetrics()) {
       double distance = 0.0;
-      const double dashLength = 3.2;
-      const double gapLength = 2.6;
+      const double dashLength = 3.0;
+      const double gapLength = 2.5;
       while (distance < metric.length) {
         final double next = (distance + dashLength).clamp(0.0, metric.length);
         canvas.drawPath(metric.extractPath(distance, next), paint);
@@ -1283,7 +1099,7 @@ class _DashedSeatCirclePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DashedSeatCirclePainter oldDelegate) =>
+  bool shouldRepaint(covariant _DashedSeatSquarePainter oldDelegate) =>
       oldDelegate.color != color;
 }
 
