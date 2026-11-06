@@ -380,7 +380,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
-                      flex: 5,
                       child: _buildStudentAcademicPill(
                         name: name,
                         dept: dept,
@@ -388,12 +387,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         gano: gano,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      flex: 4,
-                      child: _buildAtmosphereDeckPill(),
-                    ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     _buildRubberStampStreak(
                       streak: streak,
                       focusedToday: focusedToday,
@@ -409,8 +403,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       semLabel: semLabel,
                       gano: gano,
                     ),
-                    const SizedBox(height: 10),
-                    _buildAtmosphereDeckPill(),
                     const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -574,78 +566,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       text += ' • Yandal: ${minorProg.name}';
     }
     return text;
-  }
-
-  Widget _buildAtmosphereDeckPill() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surface, // #FFF8F6
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.onSurface,
-            offset: Offset(0, 2),
-            blurRadius: 0,
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.tertiaryContainer, // #3A497A
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.onSurface,
-                  offset: Offset(0, 1),
-                  blurRadius: 0,
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.headphones_rounded,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'ATMOSPHERE DECK',
-                  style: AppTypography.courierPrime(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Lo-Fi Rainy Attic',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.plusJakartaSans(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildRubberStampStreak({
