@@ -8,6 +8,7 @@ import 'core/services/auth_service.dart';
 import 'core/services/firebase_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/transparent_screenshot_overlay.dart';
 import 'features/splash/splash_screen.dart';
 
 void main() async {
@@ -81,7 +82,13 @@ class _UniFocusAppState extends State<UniFocusApp> {
       title: 'UniFocus',
       debugShowCheckedModeBanner: false,
       locale: DevicePreview.locale(context) ?? currentLocale,
-      builder: DevicePreview.appBuilder,
+      builder: (context, child) {
+        final previewChild = DevicePreview.appBuilder(context, child);
+        if (kIsWeb) {
+          return TransparentScreenshotOverlay(child: previewChild);
+        }
+        return previewChild;
+      },
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,
