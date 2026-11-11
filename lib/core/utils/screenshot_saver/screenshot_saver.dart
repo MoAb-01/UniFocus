@@ -8,3 +8,4 @@ class ScreenshotSaver {
     return savePngImpl(bytes, fileName: fileName);
   }
 }
+
