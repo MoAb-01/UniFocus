@@ -30,7 +30,8 @@
     <a href="#-25d-i̇zometrik-çalışma-alanı-mimarisi">2.5D Oda Motoru</a> •
     <a href="#-akademik-motor--gano-hesaplama">Akademik Motor</a> •
     <a href="#-oyunlaştırma-ve-mola-mini-oyunları">Oyunlaştırma</a> •
-    <a href="#-performans-yük-ve-eşzamanlılık-testleri">Performans & Testler</a>
+    <a href="#-performans-yük-ve-eşzamanlılık-testleri">Performans & Testler</a> •
+    <a href="#-teknik-dokümantasyon">Dokümantasyon</a>
   </p>
 </div>
 
@@ -182,6 +183,12 @@ Oda senkronizasyonu ve durum makineleri, yerel Dart entegrasyon test paketleriyl
 - **İstemci Taraflı Ses Kayması Düzeltme:** Host ve istemci saatleri arasındaki sapmalar 5 saniyede bir taranarak $\pm 3\text{s}$ tolerans eşiğinde kesintisiz müzik senkronizasyonu sağlanmıştır.
 
 ---
+
+## 📄 Full Teknik Dokümantasyon
+
+<p align="center">
+  <a href="docs/UniFocus_Technical_Documentation.pdf"><img src="https://img.shields.io/badge/Görüntüle-B71C1C?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiA0LjVDNyA0LjUgMi43MyA3LjYxIDEgMTJjMS43MyA0LjM5IDYgNy41IDExIDcuNXM5LjI3LTMuMTEgMTEtNy41Yy0xLjczLTQuMzktNi03LjUtMTEtNy41ek0xMiAxN2MtMi43NiAwLTUtMi4yNC01LTVzMi4yNC01IDUtNSA1IDIuMjQgNSA1LTIuMjQgNS01IDV6bTAtOGMtMS42NiAwLTMgMS4zNC0zIDNzMS4zNCAzIDMgMyAzLTEuMzQgMy0zLTEuMzQtMy0zLTN6Ii8+PC9zdmc%2B" alt="Görüntüle" /></a> <a href="https://github.com/MoAb-01/unifocus/raw/main/docs/UniFocus_Technical_Documentation.pdf"><img src="https://img.shields.io/badge/İndir-1E88E5?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xOSA5aC00VjNIOXY2SDVsNyA3IDctN3pNNSAxOHYyaDE0di0ySDV6Ii8+PC9zdmc%2B" alt="İndir" /></a>
+</p>
 
 ## 🤝 Destek ve İşbirliği
 
