@@ -97,5 +97,32 @@ void main() {
       pomodoroService.reset();
       await tester.pump();
     });
+
+    test('Switching to 10m break sets remaining seconds to 600 and acts as break', () {
+      pomodoroService.switchToBreak(minutes: 10);
+      expect(pomodoroService.isBreak, isTrue);
+      expect(pomodoroService.remainingSeconds, 10 * 60);
+      expect(pomodoroService.totalSeconds, 10 * 60);
+
+      // Starting the break timer
+      pomodoroService.startOrResume();
+      expect(pomodoroService.isRunning, isTrue);
+      expect(pomodoroService.isBreak, isTrue);
+
+      // Pause the break timer
+      pomodoroService.pause();
+      expect(pomodoroService.isRunning, isFalse);
+      expect(pomodoroService.isBreak, isTrue);
+
+      // Reset restores break duration
+      pomodoroService.reset();
+      expect(pomodoroService.remainingSeconds, 10 * 60);
+      expect(pomodoroService.isBreak, isTrue);
+
+      // Skip phase returns to focus mode
+      pomodoroService.skipToNextPhase();
+      expect(pomodoroService.isBreak, isFalse);
+      expect(pomodoroService.remainingSeconds, pomodoroService.workMinutes * 60);
+    });
   });
 }

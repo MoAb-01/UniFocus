@@ -27,6 +27,7 @@ class StudySession {
     'durationMinutes': durationMinutes,
     'breakMinutes': breakMinutes,
     'timestamp': timestamp.toIso8601String(),
+    'startedAt': timestamp.toIso8601String(),
     'completed': completed,
   };
 
@@ -37,7 +38,9 @@ class StudySession {
     taskTitle: json['taskTitle'] as String? ?? 'Focus Session',
     durationMinutes: json['durationMinutes'] as int? ?? 25,
     breakMinutes: json['breakMinutes'] as int? ?? 5,
-    timestamp: DateTime.parse(json['timestamp'] as String),
+    timestamp: DateTime.parse(
+      (json['startedAt'] ?? json['timestamp']) as String,
+    ),
     completed: json['completed'] as bool? ?? true,
   );
 }

@@ -8,6 +8,7 @@ import 'core/services/auth_service.dart';
 import 'core/services/firebase_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/transparent_screenshot_overlay.dart';
 import 'features/splash/splash_screen.dart';
 
 void main() async {
@@ -23,13 +24,13 @@ void main() async {
   await authService.init();
 
   final academicService = AcademicService(storage);
-  if (authService.currentUserId != null) {
+  if (authService.currentUserId != null && authService.isAuthenticated) {
     await academicService.loadUserData(authService.currentUserId!);
   }
 
   runApp(
     DevicePreview(
-      enabled: !kReleaseMode,
+      enabled: kIsWeb || !kReleaseMode,
       builder: (context) => UniFocusApp(
         storage: storage,
         academicService: academicService,
@@ -80,9 +81,14 @@ class _UniFocusAppState extends State<UniFocusApp> {
     return MaterialApp(
       title: 'UniFocus',
       debugShowCheckedModeBanner: false,
-      useInheritedMediaQuery: true,
-      locale: DevicePreview.locale(context),
-      builder: DevicePreview.appBuilder,
+      locale: DevicePreview.locale(context) ?? currentLocale,
+      builder: (context, child) {
+        final previewChild = DevicePreview.appBuilder(context, child);
+        if (kIsWeb) {
+          return TransparentScreenshotOverlay(child: previewChild);
+        }
+        return previewChild;
+      },
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,

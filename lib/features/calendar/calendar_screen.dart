@@ -121,8 +121,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       },
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 108),
                       itemCount: filtered.length,
+                      prototypeItem: CalendarEventTile(
+                        event: filtered.first,
+                        onTap: () {},
+                      ),
                       itemBuilder: (context, index) {
                         final event = filtered[index];
                         return CalendarEventTile(

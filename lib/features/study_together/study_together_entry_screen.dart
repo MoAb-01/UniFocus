@@ -1,34 +1,58 @@
+import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/models/study_room.dart';
 import '../../core/services/study_together_service.dart';
 import '../../core/services/academic_service.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_radii.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/game_button.dart';
-import '../../core/widgets/streak_badge.dart';
 import 'study_room_lobby_screen.dart';
 import 'active_study_session_screen.dart';
 
 class StudyTogetherEntryScreen extends StatefulWidget {
   final StudyTogetherService studyService;
   final AcademicService academicService;
+  final ValueChanged<int>? onNavigateTab;
 
   const StudyTogetherEntryScreen({
     super.key,
     required this.studyService,
     required this.academicService,
+    this.onNavigateTab,
   });
 
   @override
   State<StudyTogetherEntryScreen> createState() => _StudyTogetherEntryScreenState();
 }
 
+enum _DeskPassMode { join, host }
+
 class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
+  // Design Tokens (Strict 1:1 with Stitch HTML)
+  static const Color _paper = Color(0xFFFFF8F6);
+  static const Color _card = Color(0xFFFFF1EC);
+  static const Color _stationery = Color(0xFFFAF7F2);
+  static const Color _ink = Color(0xFF211A17);
+  static const Color _forest = Color(0xFF163C24);
+  static const Color _forestHover = Color(0xFF1E4F30);
+  static const Color _library = Color(0xFF3A497A);
+  static const Color _libraryHover = Color(0xFF2E3B63);
+  static const Color _rust = Color(0xFF994703);
+  static const Color _mint = Color(0xFFC2EDCA);
+  static const Color _mintDark = Color(0xFF1E5229);
+
+  static const BoxShadow _ledgeShadow = BoxShadow(
+    color: _ink,
+    offset: Offset(0, 4),
+    blurRadius: 0,
+  );
+
   final TextEditingController _codeController = TextEditingController();
-  final TextEditingController _titleController = TextEditingController(text: 'Group Focus Session');
+  final TextEditingController _titleController = TextEditingController(text: 'Finals Prep');
   String _selectedCourse = 'General Study';
+  _DeskPassMode _deskPassMode = _DeskPassMode.join;
   bool _isJoining = false;
+  bool _isCreating = false;
+  String? _dismissedRoomId;
 
   @override
   void initState() {
@@ -36,12 +60,33 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
     final courses = widget.academicService.activeCourses;
     if (courses.isNotEmpty) {
       _selectedCourse = courses.first.code;
-      _titleController.text = '${courses.first.code} Focus Session';
+      _titleController.text = '${courses.first.code} Finals Prep';
     }
+    widget.studyService.addListener(_onStudyServiceUpdated);
+  }
+
+  @override
+  void didUpdateWidget(covariant StudyTogetherEntryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.studyService != widget.studyService) {
+      oldWidget.studyService.removeListener(_onStudyServiceUpdated);
+      widget.studyService.addListener(_onStudyServiceUpdated);
+    }
+  }
+
+  void _onStudyServiceUpdated() {
+    if (!mounted) return;
+    final currentRoom = widget.studyService.activeRoom;
+    if (currentRoom != null && currentRoom.id != _dismissedRoomId) {
+      // New room became active, clear any prior dismiss state
+      _dismissedRoomId = null;
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
+    widget.studyService.removeListener(_onStudyServiceUpdated);
     _codeController.dispose();
     _titleController.dispose();
     super.dispose();
@@ -51,7 +96,9 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
     final room = widget.studyService.activeRoom;
     if (room == null) return;
 
-    if (room.status == StudyRoomStatus.active) {
+    if (room.status == StudyRoomStatus.active ||
+        room.status == StudyRoomStatus.breakMode ||
+        room.status == StudyRoomStatus.groupBreakRequested) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -75,649 +122,1098 @@ class _StudyTogetherEntryScreenState extends State<StudyTogetherEntryScreen> {
   }
 
   Future<void> _handleJoin() async {
-    final code = _codeController.text.trim();
-    if (code.isEmpty) return;
+    final rawText = _codeController.text.trim();
+    if (rawText.isEmpty || _isJoining) return;
+
+    // Normalize "123 - 456 - 789" or "123456789" into "123-456-789"
+    final digitsOnly = rawText.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+    String formattedCode = rawText.replaceAll(' ', '');
+    if (digitsOnly.length == 9) {
+      formattedCode =
+          '${digitsOnly.substring(0, 3)}-${digitsOnly.substring(3, 6)}-${digitsOnly.substring(6, 9)}';
+    }
 
     setState(() => _isJoining = true);
-    final success = await widget.studyService.joinRoom(code);
+    final success = await widget.studyService.joinRoom(formattedCode);
+    if (!mounted) return;
     setState(() => _isJoining = false);
 
-    if (!mounted) return;
     if (success) {
+      _dismissedRoomId = null;
       _openActiveRoom();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("That room doesn't exist or has already ended."),
-          backgroundColor: AppColors.dangerRed,
+        SnackBar(
+          content: Text(
+            "That study room doesn't exist or has already ended.",
+            style: AppTypography.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _paper,
+            ),
+          ),
+          backgroundColor: _rust,
         ),
       );
     }
   }
 
-  void _showCreateModal() {
+  Future<void> _handleCreateRoom() async {
+    if (_isCreating) return;
     final activeRoom = widget.studyService.activeRoom;
-    final isHost = activeRoom != null && activeRoom.hostId == widget.academicService.profile.id && activeRoom.status != StudyRoomStatus.ended;
+    final isHost = activeRoom != null &&
+        activeRoom.hostId == widget.academicService.profile.id &&
+        activeRoom.status != StudyRoomStatus.ended;
 
-    if (isHost) {
+    if (isHost && _dismissedRoomId != activeRoom.id) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('You already have an active room. Complete or leave it before creating a new one.'),
-          backgroundColor: AppColors.streakOrange,
+        SnackBar(
+          content: Text(
+            'You already have an active study table. Jump back in or dismiss it first.',
+            style: AppTypography.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _paper,
+            ),
+          ),
+          backgroundColor: _rust,
         ),
       );
       return;
     }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark ? AppColors.surfaceDark : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: AppRadii.sheetTop),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 24,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Create Study Arena',
-                  style: AppTypography.headline.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'ROOM TITLE',
-              style: AppTypography.label.copyWith(
-                color: AppColors.textSecondaryLight,
-              ),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _titleController,
-              decoration: InputDecoration(
-                hintText: 'e.g. Calculus Midterm Prep',
-                border: OutlineInputBorder(
-                  borderRadius: AppRadii.roundedMd,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'COURSE',
-              style: AppTypography.label.copyWith(
-                color: AppColors.textSecondaryLight,
-              ),
-            ),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              value: widget.academicService.activeCourses.any((c) => c.code == _selectedCourse) || _selectedCourse == 'General Study'
-                  ? _selectedCourse
-                  : 'General Study',
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: AppRadii.roundedMd,
-                ),
-              ),
-              items: [
-                ...widget.academicService.activeCourses.map((c) => DropdownMenuItem(
-                  value: c.code,
-                  child: Text('${c.code} — ${c.name}', overflow: TextOverflow.ellipsis),
-                )),
-                const DropdownMenuItem(value: 'General Study', child: Text('General Focus Arena')),
-              ],
-              onChanged: (val) {
-                if (val != null) setState(() => _selectedCourse = val);
-              },
-            ),
-            const SizedBox(height: 24),
-            GameButton(
-              text: 'CREATE ARENA',
-              variant: GameButtonVariant.primary,
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await widget.studyService.createRoom(
-                  title: _titleController.text.trim(),
-                  courseCode: _selectedCourse,
-                );
-                if (!mounted) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => StudyRoomLobbyScreen(
-                      studyService: widget.studyService,
-                      academicService: widget.academicService,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
+    final roomTitle = _titleController.text.trim().isEmpty
+        ? 'Finals Prep'
+        : _titleController.text.trim();
+
+    setState(() => _isCreating = true);
+    await widget.studyService.createRoom(
+      title: roomTitle,
+      courseCode: _selectedCourse,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isCreating = false;
+      _dismissedRoomId = null;
+    });
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudyRoomLobbyScreen(
+          studyService: widget.studyService,
+          academicService: widget.academicService,
         ),
       ),
     );
+  }
+
+  void _handleDismissActiveBanner() {
+    final activeRoom = widget.studyService.activeRoom;
+    if (activeRoom != null) {
+      setState(() {
+        _dismissedRoomId = activeRoom.id;
+      });
+      widget.studyService.leaveRoom();
+    }
+  }
+
+  String _extractInitials(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return 'ST';
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return trimmed.substring(0, trimmed.length >= 2 ? 2 : 1).toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
     final activeRoom = widget.studyService.activeRoom;
-    final hasActiveRoom = activeRoom != null && activeRoom.status != StudyRoomStatus.ended;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasActiveRoom = activeRoom != null &&
+        activeRoom.status != StudyRoomStatus.ended &&
+        _dismissedRoomId != activeRoom.id;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor: _paper,
       appBar: AppBar(
         title: Text(
-          'STUDY TOGETHER',
-          style: AppTypography.label.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.2,
+          'TOGETHER',
+          style: AppTypography.literata(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: _ink,
           ),
         ),
-        actions: [
+        centerTitle: false,
+        backgroundColor: _paper,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Header Strip (Subtitle)
+                  _buildHeaderStrip(),
+                  const SizedBox(height: 12),
+
+                  // 2. 2x Boost Event Banner
+                  _buildBoostEventBanner(),
+                  const SizedBox(height: 16),
+
+                  // 3. Active Study Tables (Live Desk Preview - Only shown when active session exists)
+                  if (hasActiveRoom) ...[
+                    _buildActiveRoomBanner(activeRoom),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // 4. Unified "Desk Pass" Container (Join or Create Table)
+                  _buildDeskPassContainer(),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. Header Strip
+  // ---------------------------------------------------------------------------
+  Widget _buildHeaderStrip() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          'Study and Have Fun With Your Friends!',
+          textAlign: TextAlign.center,
+          style: AppTypography.literata(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            fontStyle: FontStyle.italic,
+            color: _rust,
+            height: 1.3,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. 2x Boost Event Banner
+  // ---------------------------------------------------------------------------
+  Widget _buildBoostEventBanner() {
+    return Container(
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _ink, width: 2.0),
+        boxShadow: const [_ledgeShadow],
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        children: [
+          // Right-side vector sketch mascot/alarm clock graphic
+          Positioned(
+            right: 12,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.80,
+                  child: Transform.rotate(
+                    angle: 8 * 3.1415926535 / 180,
+                    child: const SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: CustomPaint(
+                        painter: _AlarmClockMascotPainter(
+                          inkColor: Color(0xA6211A17),
+                          highlightColor: _card,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Main Text Content
           Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: StreakBadge(
-              streakDays: widget.academicService.profile.studyStreakDays,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Countdown Centered Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'ENDS IN:',
+                      style: AppTypography.courierPrime(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: _ink.withValues(alpha: 0.60),
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '24 : 00 : 00',
+                      style: AppTypography.courierPrime(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '2x BOOST!',
+                  style: AppTypography.literata(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: _rust,
+                    letterSpacing: -0.3,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'XP  Doubled for limited Time!',
+                  style: AppTypography.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: _ink.withValues(alpha: 0.70),
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Hero Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF1E3A8A),
-                    Color(0xFF2563EB),
-                    Color(0xFF4F46E5),
-                  ],
-                ),
-                borderRadius: AppRadii.roundedXl,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.brandBlue.withValues(alpha: 0.3),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: AppRadii.roundedPill,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.groups_rounded, size: 14, color: Colors.white),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  'MULTIPLAYER ARENA',
-                                  style: AppTypography.label.copyWith(
-                                    color: Colors.white,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.gamifyYellow.withValues(alpha: 0.25),
-                          borderRadius: AppRadii.roundedSm,
-                          border: Border.all(color: AppColors.gamifyYellow, width: 1),
-                        ),
-                        child: Text(
-                          '+50 XP / SESSION',
-                          style: AppTypography.label.copyWith(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Study Arena Live',
-                    style: AppTypography.display.copyWith(
-                      color: Colors.white,
-                      fontSize: 24,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Synchronized focus clocks, peer break requests, shared lo-fi audio, and real-time social motivation.',
-                    style: AppTypography.bodySmall.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
+    );
+  }
 
-            if (hasActiveRoom) ...[
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+  // ---------------------------------------------------------------------------
+  // 3. Active Room Banner (Live Desk Preview)
+  // ---------------------------------------------------------------------------
+  Widget _buildActiveRoomBanner(StudyRoom room) {
+    final members = room.participants;
+    final memberCount = members.length;
+    final maxMembers = memberCount > 6 ? memberCount : 6;
+    final chairsLeft = (maxMembers - memberCount).clamp(0, maxMembers);
+
+    const avatarPalette = <Color>[
+      _ink,
+      _library,
+      _rust,
+      _forest,
+      Color(0xFF5C4033),
+      Color(0xFF2E3B63),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _paper,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _ink, width: 2.0),
+        boxShadow: const [_ledgeShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Room Tag Pill
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _mint,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _ink, width: 1.0),
                   ),
-                  borderRadius: AppRadii.roundedLg,
-                  border: Border.all(
-                    color: AppColors.gamifyEmerald.withValues(alpha: 0.5),
-                    width: 1.5,
+                  child: Text(
+                    '${room.id} Active Session Queue ($memberCount/$maxMembers)',
+                    style: AppTypography.courierPrime(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: _mintDark,
+                      letterSpacing: 0.4,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.gamifyEmerald.withValues(alpha: 0.2),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: activeRoom.status == StudyRoomStatus.active
-                                ? AppColors.gamifyEmerald
-                                : AppColors.gamifyYellow,
-                            borderRadius: AppRadii.roundedPill,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                activeRoom.status == StudyRoomStatus.active
-                                    ? 'SESSION ACTIVE'
-                                    : 'LOBBY READY',
-                                style: AppTypography.label.copyWith(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          'ARENA ${activeRoom.id}',
-                          style: AppTypography.label.copyWith(
-                            color: Colors.white70,
-                            letterSpacing: 1.0,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      activeRoom.title,
-                      style: AppTypography.headline.copyWith(
-                        color: Colors.white,
-                        fontSize: 18,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${activeRoom.participants.length} Participants Studying · Lo-fi Audio Synced',
-                      style: AppTypography.caption.copyWith(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 16),
-                    GameButton(
-                      text: activeRoom.status == StudyRoomStatus.active
-                          ? 'ENTER LIVE ARENA'
-                          : 'ENTER LOBBY',
-                      variant: GameButtonVariant.success,
-                      onPressed: _openActiveRoom,
-                    ),
-                  ],
                 ),
               ),
-              const SizedBox(height: 20),
-            ] else ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : Colors.white,
-                  borderRadius: AppRadii.roundedLg,
-                  border: Border.all(
-                    color: isDark ? AppColors.borderDark : const Color(0xFFE2E8F0),
-                    width: 1.5,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.meeting_room_outlined,
-                      size: 40,
-                      color: AppColors.textSecondaryLight,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'NO ACTIVE ROOMS',
-                      style: AppTypography.headline.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'You are not currently in an arena. Host a new arena or join with an invite code.',
-                      textAlign: TextAlign.center,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
             ],
+          ),
+          const SizedBox(height: 12),
 
-            // Host a Room Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : Colors.white,
-                borderRadius: AppRadii.roundedLg,
-                border: Border.all(
-                  color: isDark ? AppColors.borderDark : const Color(0xFFE2E8F0),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    offset: const Offset(0, 4),
-                    blurRadius: 10,
-                  ),
-                ],
+          // Room Name
+          Text(
+            room.title,
+            style: AppTypography.literata(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Desk Seats & Crown Row
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: _stationery,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _ink.withValues(alpha: 0.20),
+                width: 1.0,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.brandBlueLight,
-                          borderRadius: AppRadii.roundedMd,
-                        ),
-                        child: const Icon(Icons.group_add_rounded, color: AppColors.brandBlue, size: 26),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: List.generate(maxMembers, (index) {
+                      if (index < members.length) {
+                        final member = members[index];
+                        final isHost = member.userId == room.hostId || member.isHost;
+                        final bgColor = avatarPalette[index % avatarPalette.length];
+                        final initials = _extractInitials(member.displayName);
+
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
                           children: [
-                            Text(
-                              'Host a Study Arena',
-                              style: AppTypography.headline.copyWith(
-                                fontSize: 17,
-                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: bgColor,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: _ink, width: 1.2),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                initials,
+                                style: AppTypography.courierPrime(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _paper,
+                                  height: 1.0,
+                                ),
                               ),
                             ),
-                            Text(
-                              'Generate a room code and invite your peers',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            if (isHost)
+                              const Positioned(
+                                top: -10,
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CustomPaint(
+                                    painter: _HostCrownPainter(),
+                                  ),
+                                ),
                               ),
-                            ),
                           ],
-                        ),
-                      ),
-                    ],
+                        );
+                      } else {
+                        // Empty dashed seat square
+                        return const CustomPaint(
+                          painter: _DashedSeatSquarePainter(
+                            color: Color(0x66211A17),
+                          ),
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                          ),
+                        );
+                      }
+                    }),
                   ),
-                  const SizedBox(height: 18),
-                  GameButton(
-                    text: 'CREATE NEW ARENA',
-                    variant: GameButtonVariant.primary,
-                    onPressed: _showCreateModal,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Join Room with Code Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : Colors.white,
-                borderRadius: AppRadii.roundedLg,
-                border: Border.all(
-                  color: isDark ? AppColors.borderDark : const Color(0xFFE2E8F0),
-                  width: 1.5,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    offset: const Offset(0, 4),
-                    blurRadius: 10,
+                const SizedBox(width: 8),
+                Text(
+                  '$chairsLeft Chairs Left',
+                  style: AppTypography.courierPrime(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: _forest,
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.gamifyPurpleLight,
-                          borderRadius: AppRadii.roundedMd,
-                        ),
-                        child: const Icon(Icons.vpn_key_rounded, color: AppColors.gamifyPurple, size: 26),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Join with Room Code',
-                              style: AppTypography.headline.copyWith(
-                                fontSize: 17,
-                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                              ),
-                            ),
-                            Text(
-                              'Enter a 9-digit code (e.g. 123-456-789)',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _codeController,
-                    textInputAction: TextInputAction.go,
-                    onSubmitted: (_) => _handleJoin(),
-                    textAlign: TextAlign.center,
-                    style: AppTypography.headline.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 3.0,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'XXX-XXX-XXX',
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: AppRadii.roundedMd,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  GameButton(
-                    text: 'JOIN ARENA',
-                    variant: GameButtonVariant.purple,
-                    isLoading: _isJoining,
-                    onPressed: _handleJoin,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 24),
+          ),
+          const SizedBox(height: 12),
 
-            // Motivational Feature Highlights
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceElevatedDark : const Color(0xFFF1F5F9),
-                borderRadius: AppRadii.roundedLg,
-              ),
-              child: Column(
-                children: [
-                  _buildFeatureBullet(
-                    isDark: isDark,
-                    icon: Icons.timer_outlined,
-                    iconColor: AppColors.brandBlue,
-                    title: 'Synchronized Session Heartbeat',
-                    desc: 'Timestamp-based timer keeps everyone in sync down to the second.',
-                  ),
-                  const SizedBox(height: 14),
-                  _buildFeatureBullet(
-                    isDark: isDark,
-                    icon: Icons.music_note_rounded,
-                    iconColor: AppColors.gamifyPurple,
-                    title: 'Multiplayer Ambient Audio',
-                    desc: 'Host controls ambient background audio with synchronized progress.',
-                  ),
-                  const SizedBox(height: 14),
-                  _buildFeatureBullet(
-                    isDark: isDark,
-                    icon: Icons.free_breakfast_rounded,
-                    iconColor: AppColors.streakOrange,
-                    title: 'Peer Break Requests',
-                    desc: 'Request 5/10/15m breaks with real-time host approval & countdown.',
-                  ),
-                  const SizedBox(height: 14),
-                  _buildFeatureBullet(
-                    isDark: isDark,
-                    icon: Icons.bolt_rounded,
-                    iconColor: AppColors.gamifyEmerald,
-                    title: 'Study XP & Gamification',
-                    desc: 'Earn +25 XP for personal goals and focus XP for completing group sessions.',
-                  ),
-                ],
-              ),
+          // CTA Button: Jump Back To The Lobby Queue
+          _TactileLedgeButton(
+            label: 'Jump Back To The Lobby Queue',
+            backgroundColor: _forest,
+            hoverColor: _forestHover,
+            textColor: _paper,
+            onPressed: _openActiveRoom,
+          ),
+          const SizedBox(height: 8),
+
+          // Dismiss Button
+          _TactileDismissButton(
+            label: 'Dismiss',
+            onPressed: _handleDismissActiveBanner,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Unified "Desk Pass" Container (Join or Create Table)
+  // ---------------------------------------------------------------------------
+  Widget _buildDeskPassContainer() {
+    final isJoinMode = _deskPassMode == _DeskPassMode.join;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _ink, width: 2.0),
+        boxShadow: const [_ledgeShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Segmented Top Toggle Pill: [ Enter Room Code ] | [ Open New Room ]
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: _stationery,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _ink, width: 1.5),
             ),
-          ],
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildModeTabButton(
+                    label: '[ Enter Room Code ]',
+                    isSelected: isJoinMode,
+                    onTap: () => setState(() => _deskPassMode = _DeskPassMode.join),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _buildModeTabButton(
+                    label: '[ Open New Room ]',
+                    isSelected: !isJoinMode,
+                    onTap: () => setState(() => _deskPassMode = _DeskPassMode.host),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          if (isJoinMode) _buildJoinRoomForm() else _buildCreateRoomForm(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeTabButton({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? _ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.courierPrime(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: isSelected ? _paper : _ink.withValues(alpha: 0.70),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildFeatureBullet({
-    required bool isDark,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String desc,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildJoinRoomForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
+        Text(
+          'ROOM CODE',
+          style: AppTypography.courierPrime(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+            letterSpacing: 0.6,
           ),
-          child: Icon(icon, size: 16, color: iconColor),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTypography.bodySmall.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: AppTypography.caption.copyWith(
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                ),
-              ),
-            ],
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: _stationery,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _ink, width: 2.0),
           ),
+          child: TextField(
+            controller: _codeController,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => _handleJoin(),
+            textAlign: TextAlign.center,
+            inputFormatters: [
+              _RoomCodeInputFormatter(),
+            ],
+            style: AppTypography.courierPrime(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+              letterSpacing: 2.2,
+            ),
+            decoration: InputDecoration(
+              hintText: '000 - 000 - 000',
+              hintStyle: AppTypography.courierPrime(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _ink.withValues(alpha: 0.35),
+                letterSpacing: 2.2,
+              ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _TactileLedgeButton(
+          label: _isJoining ? 'Entering Room...' : 'Enter Room',
+          backgroundColor: _library,
+          hoverColor: _libraryHover,
+          textColor: _stationery,
+          onPressed: _isJoining ? null : _handleJoin,
         ),
       ],
     );
   }
+
+  Widget _buildCreateRoomForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'ROOM NAME',
+          style: AppTypography.courierPrime(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: _stationery,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _ink, width: 2.0),
+          ),
+          child: TextField(
+            controller: _titleController,
+            style: AppTypography.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _ink,
+            ),
+            decoration: InputDecoration(
+              hintText: 'e.g. Finals Prep',
+              hintStyle: AppTypography.plusJakartaSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: _ink.withValues(alpha: 0.40),
+              ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Create Room Button
+        _TactileLedgeButton(
+          label: _isCreating ? 'Creating Room...' : 'Create Room',
+          backgroundColor: _forest,
+          hoverColor: _forestHover,
+          textColor: _paper,
+          onPressed: _isCreating ? null : _handleCreateRoom,
+        ),
+      ],
+    );
+  }
+}
+
+// =============================================================================
+// Tactile Buttons & Input Formatters
+// =============================================================================
+
+class _TactileLedgeButton extends StatefulWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color hoverColor;
+  final Color textColor;
+  final VoidCallback? onPressed;
+
+  const _TactileLedgeButton({
+    required this.label,
+    required this.backgroundColor,
+    required this.hoverColor,
+    required this.textColor,
+    this.onPressed,
+  });
+
+  @override
+  State<_TactileLedgeButton> createState() => _TactileLedgeButtonState();
+}
+
+class _TactileLedgeButtonState extends State<_TactileLedgeButton> {
+  bool _isPressed = false;
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnabled = widget.onPressed != null;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: GestureDetector(
+        onTapDown: isEnabled ? (_) => setState(() => _isPressed = true) : null,
+        onTapUp: isEnabled
+            ? (_) {
+                setState(() => _isPressed = false);
+                widget.onPressed?.call();
+              }
+            : null,
+        onTapCancel: isEnabled ? () => setState(() => _isPressed = false) : null,
+        child: AnimatedScale(
+          scale: _isPressed ? 0.98 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            transform: Matrix4.translationValues(0, _isPressed ? 2.0 : 0.0, 0),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 16),
+            decoration: BoxDecoration(
+              color: _isHovered ? widget.hoverColor : widget.backgroundColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF211A17), width: 2.0),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF211A17),
+                  offset: Offset(0, _isPressed ? 1.5 : 4.0),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              widget.label,
+              textAlign: TextAlign.center,
+              style: AppTypography.plusJakartaSans(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: widget.textColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TactileDismissButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const _TactileDismissButton({
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  State<_TactileDismissButton> createState() => _TactileDismissButtonState();
+}
+
+class _TactileDismissButtonState extends State<_TactileDismissButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onPressed();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFAF7F2),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: const Color(0xFF211A17).withValues(alpha: 0.30),
+              width: 1.0,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.label,
+            style: AppTypography.courierPrime(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF211A17).withValues(alpha: 0.75),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TactileScaleWrapper extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _TactileScaleWrapper({
+    required this.child,
+    required this.onTap,
+  });
+
+  @override
+  State<_TactileScaleWrapper> createState() => _TactileScaleWrapperState();
+}
+
+class _TactileScaleWrapperState extends State<_TactileScaleWrapper> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _isPressed = false),
+      child: AnimatedScale(
+        scale: _isPressed ? 0.98 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Formats room code input cleanly as `000 - 000 - 000` while typing.
+class _RoomCodeInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final clamped = digits.length > 9 ? digits.substring(0, 9) : digits;
+
+    final buffer = StringBuffer();
+    for (int i = 0; i < clamped.length; i++) {
+      if (i == 3 || i == 6) {
+        buffer.write(' - ');
+      }
+      buffer.write(clamped[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+// =============================================================================
+// Custom Painters (1:1 Vector Port from Stitch HTML)
+// =============================================================================
+
+/// Golden Crown SVG icon positioned above the Host's seat avatar.
+class _HostCrownPainter extends CustomPainter {
+  const _HostCrownPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 24.0;
+    final sy = size.height / 24.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    const ink = Color(0xFF211A17);
+    const goldFill = Color(0xFFF59E0B);
+    const goldDark = Color(0xFFD97706);
+    const gemFill = Color(0xFFFEF08A);
+
+    final crownPath = Path()
+      ..moveTo(3, 17.5)
+      ..lineTo(4.5, 7.5)
+      ..lineTo(8.5, 12)
+      ..lineTo(12, 5.5)
+      ..lineTo(15.5, 12)
+      ..lineTo(19.5, 7.5)
+      ..lineTo(21, 17.5)
+      ..close();
+
+    final fillPaint = Paint()
+      ..color = goldFill
+      ..style = PaintingStyle.fill;
+
+    final strokePaint = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(crownPath, fillPaint);
+    canvas.drawPath(crownPath, strokePaint);
+
+    // Base band rect
+    final bandRect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(3, 17, 18, 2.5),
+      const Radius.circular(0.75),
+    );
+    canvas.drawRRect(bandRect, Paint()..color = goldDark);
+    canvas.drawRRect(
+      bandRect,
+      Paint()
+        ..color = ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    // Three crown tip pearls
+    final gemFillPaint = Paint()..color = gemFill;
+    final gemStrokePaint = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+
+    for (final center in const [Offset(4.5, 7.0), Offset(12.0, 5.0), Offset(19.5, 7.0)]) {
+      canvas.drawCircle(center, 1.25, gemFillPaint);
+      canvas.drawCircle(center, 1.25, gemStrokePaint);
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Dashed rounded square seat placeholder for empty desks.
+class _DashedSeatSquarePainter extends CustomPainter {
+  final Color color;
+
+  const _DashedSeatSquarePainter({
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.6),
+      const Radius.circular(4.0),
+    );
+    final path = Path()..addRRect(rrect);
+
+    for (final PathMetric metric in path.computeMetrics()) {
+      double distance = 0.0;
+      const double dashLength = 3.0;
+      const double gapLength = 2.5;
+      while (distance < metric.length) {
+        final double next = (distance + dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedSeatSquarePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Right-side vector sketch alarm clock mascot ported from HTML SVG (`viewBox="0 0 72 64"`).
+class _AlarmClockMascotPainter extends CustomPainter {
+  final Color inkColor;
+  final Color highlightColor;
+
+  const _AlarmClockMascotPainter({
+    required this.inkColor,
+    required this.highlightColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 72.0;
+    final sy = size.height / 64.0;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    Paint stroke(double width, [double opacity = 1.0]) => Paint()
+      ..color = inkColor.withValues(alpha: inkColor.a * opacity)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Outer & inner clock body ellipses
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(36, 35), width: 54, height: 42),
+      stroke(2.2),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(36, 35), width: 51, height: 39),
+      stroke(1.0, 0.35),
+    );
+
+    // Top alarm button arc
+    final topCap = Path()
+      ..moveTo(31, 7)
+      ..cubicTo(31, 5.2, 33, 3.5, 36, 3.5)
+      ..cubicTo(39, 3.5, 41, 5.2, 41, 7);
+    canvas.drawPath(topCap, stroke(2.0));
+
+    // Ringing vibration lines (left & right)
+    final rightWave1 = Path()
+      ..moveTo(59, 13)
+      ..cubicTo(61.5, 15, 63, 17.5, 63, 20);
+    final rightWave2 = Path()
+      ..moveTo(64, 16.5)
+      ..cubicTo(66.5, 19, 68, 22, 68, 25.5);
+    final leftWave1 = Path()
+      ..moveTo(13, 13)
+      ..cubicTo(10.5, 15, 9, 17.5, 9, 20);
+    final leftWave2 = Path()
+      ..moveTo(8, 16.5)
+      ..cubicTo(5.5, 19, 4, 22, 4, 25.5);
+
+    for (final wave in [rightWave1, rightWave2, leftWave1, leftWave2]) {
+      canvas.drawPath(wave, stroke(1.5, 0.75));
+    }
+
+    // Bottom legs
+    canvas.drawLine(const Offset(17, 51), const Offset(12, 57), stroke(2.5));
+    canvas.drawLine(const Offset(55, 51), const Offset(60, 57), stroke(2.5));
+
+    // Happy eyebrows
+    final leftBrow = Path()
+      ..moveTo(20, 28)
+      ..cubicTo(20.5, 25, 24, 24, 27.5, 27);
+    final rightBrow = Path()
+      ..moveTo(44.5, 27)
+      ..cubicTo(48, 24, 51.5, 25, 52, 28);
+    canvas.drawPath(leftBrow, stroke(1.6));
+    canvas.drawPath(rightBrow, stroke(1.6));
+
+    // Eyes
+    final eyePaint = Paint()
+      ..color = inkColor
+      ..style = PaintingStyle.fill;
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(24, 32), width: 4.0, height: 4.6),
+      eyePaint,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(48, 32), width: 4.0, height: 4.6),
+      eyePaint,
+    );
+
+    // Eye highlights
+    final glintPaint = Paint()
+      ..color = highlightColor
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(const Offset(23.3, 31.2), 0.7, glintPaint);
+    canvas.drawCircle(const Offset(47.3, 31.2), 0.7, glintPaint);
+
+    // Rosy cheeks
+    canvas.drawLine(const Offset(16, 35.5), const Offset(19, 35.5), stroke(1.3, 0.5));
+    canvas.drawLine(const Offset(53, 35.5), const Offset(56, 35.5), stroke(1.3, 0.5));
+
+    // Smile
+    final smile = Path()
+      ..moveTo(26, 36)
+      ..cubicTo(29, 42, 43, 42, 46, 36);
+    canvas.drawPath(smile, stroke(2.0));
+
+    final underSmile = Path()
+      ..moveTo(31, 39.5)
+      ..cubicTo(33, 41.5, 39, 41.5, 41, 39.5);
+    canvas.drawPath(underSmile, stroke(1.2, 0.5));
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AlarmClockMascotPainter oldDelegate) =>
+      oldDelegate.inkColor != inkColor;
 }

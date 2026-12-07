@@ -15,7 +15,8 @@ class FirestoreRoomRepository {
 
   FirebaseFirestore? get _firestore => _firebaseService.firestore;
   bool get _isAvailable => _firebaseService.isInitialized && _firestore != null;
-  bool get isAvailable => _isAvailable;
+  bool get isAuthenticated => _isAvailable && _firebaseService.auth?.currentUser != null;
+  bool get isAvailable => isAuthenticated;
 
   // Generate unique 9-digit room code formatted as XXX-XXX-XXX
   String generateRoomCode() {
