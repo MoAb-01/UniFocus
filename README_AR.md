@@ -30,7 +30,8 @@
     <a href="#room-engine">محرك مساحة العمل 2.5D</a> •
     <a href="#academic-engine">المحرك الأكاديمي</a> •
     <a href="#gamification">التلعيب والألعاب</a> •
-    <a href="#performance">اختبارات الأداء والضغط</a>
+    <a href="#performance">اختبارات الأداء والضغط</a> •
+    <a href="#documentation">التوثيق التقني</a>
   </p>
 
 </div>
@@ -182,6 +183,14 @@ $$\text{المعدل التراكمي} = \frac{(\text{baselineGpa} \times \text{
 
 ---
 
+## 📄 التوثيق التقني الكامل <a id="documentation"></a>
+
+<p align="center">
+  <a href="docs/UniFocus_Technical_Documentation.pdf"><img src="https://img.shields.io/badge/View-B71C1C?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiA0LjVDNyA0LjUgMi43MyA3LjYxIDEgMTJjMS43MyA0LjM5IDYgNy41IDExIDcuNXM5LjI3LTMuMTEgMTEtNy41Yy0xLjczLTQuMzktNi03LjUtMTEtNy41ek0xMiAxN2MtMi43NiAwLTUtMi4yNC01LTVzMi4yNC01IDUtNSA1IDIuMjQgNSA1LTIuMjQgNS01IDV6bTAtOGMtMS42NiAwLTMgMS4zNC0zIDNzMS4zNCAzIDMgMyAzLTEuMzQgMy0zLTEuMzQtMy0zLTN6Ii8+PC9zdmc%2B" alt="عرض التوثيق" /></a> <a href="https://github.com/MoAb-01/unifocus/raw/main/docs/UniFocus_Technical_Documentation.pdf"><img src="https://img.shields.io/badge/Download-1E88E5?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xOSA5aC00VjNIOXY2SDVsNyA3IDctN3pNNSAxOHYyaDE0di0ySDV6Ii8+PC9zdmc%2B" alt="تحميل التوثيق" /></a>
+</p>
+
+---
+
 ## 🤝 المجتمع والدعم
 
 <p align="center">
@@ -197,10 +206,3 @@ $$\text{المعدل التراكمي} = \frac{(\text{baselineGpa} \times \text{
     <img src="https://img.shields.io/badge/Community-Discussions-0288D1?style=for-the-badge&logo=github&logoColor=white" alt="نقاشات" />
   </a>
   &nbsp;
-  <a href="mailto:mohamedgabdoucontact@gmail.com">
-    <img src="https://img.shields.io/badge/Direct%20Contact-Email-FF8F00?style=for-the-badge&logo=gmail&logoColor=white" alt="تواصل مباشر" />
-  </a>
-</p>
-
-### 🌟 ادعم المشروع
-تطبيق UniFocus يخضع للتطوير والتحديث المستمر. دعمك للمشروع بوضع نجمة ⭐ على المستودع يشكل دافعاً كبيراً لمواصلة تحسين الميزات ومساعدة المزيد من الطلاب حول العالم!
